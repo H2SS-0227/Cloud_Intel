@@ -118,16 +118,16 @@ async function postJSON<T>(url: string, body: unknown): Promise<T> {
 export const api = {
   getNews: (vendor?: string, limit = 50) =>
     fetchJSON<ScoredNews[]>(`/news${vendor ? `?vendor=${vendor}&limit=${limit}` : `?limit=${limit}`}`),
-  getDashboardStats: () => fetchJSON<DashboardStats>("/dashboard/stats"),
+  getDashboardStats: () => fetchJSON<DashboardStats>("/dashboard?path=stats"),
   getTimeline: (vendor?: string) =>
     fetchJSON<TimelineEvent[]>(`/timeline${vendor ? `?vendor=${vendor}` : ""}`),
   getStrategies: () => fetchJSON<StrategyOverview>("/strategies"),
   getVendors: () => fetchJSON<Vendor[]>("/vendors"),
   getMarketData: () => fetchJSON<MarketData>("/market-data"),
-  getFeedbackReasons: () => fetchJSON<FeedbackReasons>("/feedback/reasons"),
-  getFeedbackStats: () => fetchJSON<FeedbackStats>("/feedback/stats"),
-  getWeights: () => fetchJSON<Weights>("/feedback/weights"),
-  getWeightsHistory: () => fetchJSON<Weights[]>("/feedback/weights/history"),
+  getFeedbackReasons: () => fetchJSON<FeedbackReasons>("/feedback?path=reasons"),
+  getFeedbackStats: () => fetchJSON<FeedbackStats>("/feedback?path=stats"),
+  getWeights: () => fetchJSON<Weights>("/feedback?path=weights"),
+  getWeightsHistory: () => fetchJSON<Weights[]>("/feedback?path=weights"),
   submitFeedback: (newsId: string, action: "highlight" | "delete", reason: string) =>
     postJSON("/feedback", { news_id: newsId, action, reason }),
 };

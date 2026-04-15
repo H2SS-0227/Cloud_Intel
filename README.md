@@ -85,8 +85,9 @@
 |------|------|
 | 前端 | Next.js 16 + TypeScript + Tailwind CSS + Chart.js |
 | 后端 | Python + FastAPI + Uvicorn |
-| 数据库 | SQLite |
+| 数据库 | SQLite (本地) / Supabase PostgreSQL (部署) |
 | Skill 引擎 | Python 标准库（零外部依赖） |
+| 部署方案 | Vercel (前端+API) + Supabase (数据库) |
 | 定时任务 | WorkBuddy Automation（每日 9:00 自动更新） |
 
 ## 📁 项目结构
@@ -193,6 +194,42 @@ npm run dev
 
 ### 数据口径
 所有数据图表均标注来源（如 IDC、Gartner、Omdia、沙利文等），确保数据可溯源、可引用。
+
+## ☁️ 部署到 Vercel + Supabase
+
+本项目支持一键部署到 Vercel，使用 Supabase 作为云端数据库。
+
+### 第一步：创建 Supabase 项目
+
+1. 访问 [supabase.com](https://supabase.com)，创建一个新项目
+2. 进入 **SQL Editor**，依次执行以下两个迁移文件：
+   - `supabase/migrations/001_init.sql` — 创建表结构
+   - `supabase/migrations/002_seed_data.sql` — 注入种子数据
+3. 进入 **Settings → API**，记录以下信息：
+   - `Project URL` → 对应 `NEXT_PUBLIC_SUPABASE_URL`
+   - `anon public key` → 对应 `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `service_role key` → 对应 `SUPABASE_SERVICE_ROLE_KEY`（可选）
+
+### 第二步：部署到 Vercel
+
+1. 将项目推送到 GitHub（已完成）
+2. 访问 [vercel.com](https://vercel.com)，导入 GitHub 仓库
+3. 设置 **Root Directory** 为 `frontend/cloud-intel`
+4. 在 **Environment Variables** 中添加：
+
+| 变量名 | 值 |
+|--------|-----|
+| `NEXT_PUBLIC_SUPABASE_URL` | 你的 Supabase Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 你的 Supabase anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | 你的 Supabase service role key（可选） |
+
+5. 点击 **Deploy** 即可
+
+### 第三步：验证
+
+部署完成后，访问 Vercel 提供的 URL，你将看到完整的智能云市场情报看板。
+
+> **注意**：本地开发仍可使用 FastAPI + SQLite 模式。设置环境变量 `USE_FASTAPI_BACKEND=true` 即可将 API 请求代理到本地 FastAPI 后端。
 
 ## 🤝 致谢
 

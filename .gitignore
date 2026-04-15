@@ -40,6 +40,12 @@ info-source-scoring.zip
 .env
 .env.local
 .env.*.local
+frontend/cloud-intel/.env
+frontend/cloud-intel/.env.local
+frontend/cloud-intel/.env.*.local
+
+# Vercel
+.vercel
 
 # Logs
 *.log
