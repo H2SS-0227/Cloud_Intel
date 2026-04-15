@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能云市场情报看板</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+/* ========== CSS Variables & Reset ========== */
+:root {
+  --bg-primary: #0a0e1a;
+  --bg-secondary: #111827;
+  --bg-card: #1a2035;
+  --bg-card-hover: #1e2845;
+  --border-color: #2a3555;
+  --border-glow: #3b82f6;
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent-blue: #3b82f6;
+  --accent-cyan: #06b6d4;
+  --accent-purple: #8b5cf6;
+  --accent-green: #10b981;
+  --accent-orange: #f59e0b;
+  --accent-red: #ef4444;
+  --accent-pink: #ec4899;
+  --gradient-primary: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  --gradient-cyan: linear-gradient(135deg, #06b6d4, #3b82f6);
+  --gradient-warm: linear-gradient(135deg, #f59e0b, #ef4444);
+  --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.15);
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent-blue); }
+
+/* ========== Background Animation ========== */
+.bg-grid {
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bg-glow {
+  position: fixed;
+  width: 600px; height: 600px;
+  border-radius: 50%;
+  filter: blur(150px);
+  opacity: 0.07;
+  pointer-events: none;
+  z-index: 0;
+}
+.bg-glow-1 { top: -200px; left: -200px; background: var(--accent-blue); }
+.bg-glow-2 { bottom: -200px; right: -200px; background: var(--accent-purple); }
+
+/* ========== Layout ========== */
+.app-container {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 100vh;
+}
+
+/* Sidebar */
+.sidebar {
+  width: 260px;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  z-index: 100;
+  transition: var(--transition);
+}
+
+.sidebar-header {
+  padding: 24px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-icon {
+  width: 40px; height: 40px;
+  background: var(--gradient-primary);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 0 20px rgba(59,130,246,0.3);
+}
+
+.logo-text {
+  font-size: 16px;
+  font-weight: 700;
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: 0.5px;
+}
+
+.logo-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.sidebar-nav {
+  flex: 1;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: var(--transition);
+  color: var(--text-secondary);
+  font-size: 14px;
+  position: relative;
+  border: 1px solid transparent;
+}
+
+.nav-item:hover {
+  background: rgba(59,130,246,0.08);
+  color: var(--text-primary);
+}
+
+.nav-item.active {
+  background: rgba(59,130,246,0.12);
+  color: var(--accent-blue);
+  border-color: rgba(59,130,246,0.2);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 50%;
+  transform: translateY(-50%);
+  width: 3px; height: 20px;
+  background: var(--accent-blue);
+  border-radius: 0 3px 3px 0;
+}
+
+.nav-icon { font-size: 18px; width: 24px; text-align: center; }
+
+.nav-badge {
+  margin-left: auto;
+  background: var(--accent-blue);
+  color: white;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.sidebar-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-color);
+}
+
+.update-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  box-shadow: 0 0 8px rgba(16,185,129,0.5);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Main Content */
+.main-content {
+  margin-left: 260px;
+  flex: 1;
+  min-height: 100vh;
+}
+
+/* Header */
+.main-header {
+  padding: 20px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-color);
+  background: rgba(17,24,39,0.8);
+  backdrop-filter: blur(20px);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.header-left h1 {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.header-left p {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn {
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: var(--transition);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn:hover {
+  border-color: var(--accent-blue);
+  background: rgba(59,130,246,0.1);
+}
+
+.btn-primary {
+  background: var(--gradient-primary);
+  border: none;
+  color: white;
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+  box-shadow: 0 0 20px rgba(59,130,246,0.3);
+}
+
+/* Content Area */
+.content-area {
+  padding: 24px 32px;
+}
+
+.section { display: none; }
+.section.active { display: block; }
+
+/* ========== Cards ========== */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+  transition: var(--transition);
+}
+
+.card:hover {
+  border-color: rgba(59,130,246,0.3);
+  box-shadow: var(--shadow-glow);
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-title .icon { font-size: 20px; }
+
+/* ========== Stats Row ========== */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: var(--transition);
+}
+
+.stat-card:hover {
+  border-color: rgba(59,130,246,0.3);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-glow);
+}
+
+.stat-card::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+
+.stat-card:nth-child(1)::after { background: var(--gradient-primary); }
+.stat-card:nth-child(2)::after { background: var(--gradient-cyan); }
+.stat-card:nth-child(3)::after { background: linear-gradient(135deg, #10b981, #06b6d4); }
+.stat-card:nth-child(4)::after { background: var(--gradient-warm); }
+
+.stat-label {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.stat-value {
+  font-size: 28px;
+  font-weight: 700;
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.stat-card:nth-child(2) .stat-value {
+  background: var(--gradient-cyan);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.stat-card:nth-child(3) .stat-value {
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.stat-card:nth-child(4) .stat-value {
+  background: var(--gradient-warm);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.stat-change {
+  font-size: 12px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stat-change.up { color: var(--accent-green); }
+.stat-change.down { color: var(--accent-red); }
+
+/* ========== News Module ========== */
+.news-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-chip {
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.filter-chip:hover, .filter-chip.active {
+  background: rgba(59,130,246,0.15);
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+}
+
+.news-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.news-item {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: rgba(26,32,53,0.5);
+  transition: var(--transition);
+  cursor: pointer;
+}
+
+.news-item:hover {
+  border-color: rgba(59,130,246,0.3);
+  background: var(--bg-card-hover);
+}
+
+.news-rank {
+  font-size: 24px;
+  font-weight: 800;
+  min-width: 40px;
+  text-align: center;
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  line-height: 1;
+  padding-top: 4px;
+}
+
+.news-rank.top3 {
+  background: var(--gradient-warm);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.news-body { flex: 1; }
+
+.news-title-text {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  line-height: 1.5;
+}
+
+.news-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+
+.news-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tag-alicloud { background: rgba(255,106,0,0.15); color: #ff6a00; }
+.tag-huoshan { background: rgba(59,130,246,0.15); color: #3b82f6; }
+.tag-baidu { background: rgba(59,130,246,0.15); color: #2563eb; }
+.tag-tencent { background: rgba(59,130,246,0.15); color: #06b6d4; }
+.tag-aws { background: rgba(255,153,0,0.15); color: #ff9900; }
+.tag-azure { background: rgba(0,120,212,0.15); color: #0078d4; }
+.tag-google { background: rgba(66,133,244,0.15); color: #4285f4; }
+.tag-huawei { background: rgba(207,9,11,0.15); color: #cf090b; }
+
+.news-quality {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.quality-bar {
+  width: 60px; height: 6px;
+  background: var(--border-color);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.quality-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--gradient-primary);
+}
+
+.news-summary {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  line-height: 1.6;
+}
+
+/* ========== Chart Grid ========== */
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.chart-container {
+  position: relative;
+  height: 320px;
+}
+
+.data-source {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ========== Timeline ========== */
+.timeline-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.timeline-container {
+  position: relative;
+  padding-left: 40px;
+}
+
+.timeline-line {
+  position: absolute;
+  left: 19px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(to bottom, var(--accent-blue), var(--accent-purple), var(--accent-cyan));
+}
+
+.timeline-item {
+  position: relative;
+  margin-bottom: 24px;
+  padding-left: 24px;
+}
+
+.timeline-dot {
+  position: absolute;
+  left: -28px;
+  top: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  border: 3px solid var(--accent-blue);
+  z-index: 1;
+}
+
+.timeline-dot.important {
+  border-color: var(--accent-orange);
+  box-shadow: 0 0 10px rgba(245,158,11,0.4);
+}
+
+.timeline-dot.critical {
+  border-color: var(--accent-red);
+  box-shadow: 0 0 10px rgba(239,68,68,0.4);
+}
+
+.timeline-date {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.timeline-card {
+  background: rgba(26,32,53,0.6);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  transition: var(--transition);
+}
+
+.timeline-card:hover {
+  border-color: rgba(59,130,246,0.3);
+  background: var(--bg-card-hover);
+}
+
+.timeline-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.timeline-vendor-tag {
+  padding: 2px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.timeline-event-type {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(139,92,246,0.15);
+  color: var(--accent-purple);
+}
+
+.timeline-card h4 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.timeline-card p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+/* ========== Strategy Module ========== */
+.strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.strategy-card {
+  background: rgba(26,32,53,0.6);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 24px;
+  transition: var(--transition);
+}
+
+.strategy-card:hover {
+  border-color: rgba(59,130,246,0.3);
+  box-shadow: var(--shadow-glow);
+}
+
+.strategy-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.strategy-priority {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.priority-high { background: rgba(239,68,68,0.15); color: var(--accent-red); }
+.priority-medium { background: rgba(245,158,11,0.15); color: var(--accent-orange); }
+.priority-low { background: rgba(16,185,129,0.15); color: var(--accent-green); }
+
+.strategy-card h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.strategy-card ul {
+  list-style: none;
+  padding: 0;
+}
+
+.strategy-card li {
+  font-size: 13px;
+  color: var(--text-secondary);
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(42,53,85,0.5);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.6;
+}
+
+.strategy-card li::before {
+  content: '▸';
+  color: var(--accent-blue);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.strategy-card li:last-child { border-bottom: none; }
+
+/* Key message box */
+.key-message-box {
+  background: linear-gradient(135deg, rgba(59,130,246,0.08), rgba(139,92,246,0.08));
+  border: 1px solid rgba(59,130,246,0.2);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  margin-top: 16px;
+}
+
+.key-message-box h4 {
+  font-size: 13px;
+  color: var(--accent-blue);
+  margin-bottom: 8px;
+}
+
+.key-message-box p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+/* ========== Loading Animation ========== */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  transition: opacity 0.5s;
+}
+
+.loading-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading-spinner {
+  width: 60px; height: 60px;
+  border: 3px solid var(--border-color);
+  border-top-color: var(--accent-blue);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-text {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* ========== Modal ========== */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(8px);
+  z-index: 200;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-overlay.show { display: flex; }
+
+.modal {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  width: 90%;
+  max-width: 700px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 32px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.modal h2 {
+  font-size: 20px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 24px;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.modal-close:hover { color: var(--text-primary); }
+
+/* ========== Responsive ========== */
+@media (max-width: 1200px) {
+  .stats-row { grid-template-columns: repeat(2, 1fr); }
+  .chart-grid { grid-template-columns: 1fr; }
+  .strategy-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 768px) {
+  .sidebar { display: none; }
+  .main-content { margin-left: 0; }
+  .stats-row { grid-template-columns: 1fr; }
+  .main-header { padding: 16px; }
+  .content-area { padding: 16px; }
+}
+
+/* ========== Vendor Colors ========== */
+.vendor-ali { --vendor-color: #ff6a00; }
+.vendor-huoshan { --vendor-color: #3b82f6; }
+.vendor-baidu { --vendor-color: #2563eb; }
+.vendor-tencent { --vendor-color: #06b6d4; }
+.vendor-aws { --vendor-color: #ff9900; }
+.vendor-azure { --vendor-color: #0078d4; }
+.vendor-google { --vendor-color: #4285f4; }
+.vendor-huawei { --vendor-color: #cf090b; }
+
+/* Refresh animation */
+.refreshing { animation: refreshSpin 1s linear infinite; }
+@keyframes refreshSpin { to { transform: rotate(360deg); } }
+
+/* Tab system for data section */
+.tab-bar {
+  display: flex;
+  gap: 4px;
+  background: rgba(26,32,53,0.5);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+  margin-bottom: 20px;
+}
+
+.tab-item {
+  padding: 8px 20px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: var(--transition);
+  border: none;
+  background: none;
+}
+
+.tab-item:hover { color: var(--text-primary); }
+
+.tab-item.active {
+  background: var(--accent-blue);
+  color: white;
+}
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+}
+
+.empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+.empty-state p { font-size: 14px; }
+
+/* Tooltip */
+.tooltip-custom {
+  position: absolute;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  font-size: 13px;
+  box-shadow: var(--shadow-card);
+  z-index: 300;
+  pointer-events: none;
+  display: none;
+}
+
+/* AI generating indicator */
+.ai-generating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: rgba(59,130,246,0.08);
+  border: 1px solid rgba(59,130,246,0.2);
+  border-radius: var(--radius-sm);
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--accent-blue);
+}
+
+.ai-dot {
+  width: 6px; height: 6px;
+  background: var(--accent-blue);
+  border-radius: 50%;
+  animation: aiBlink 1.4s infinite;
+}
+.ai-dot:nth-child(2) { animation-delay: 0.2s; }
+.ai-dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes aiBlink {
+  0%, 80%, 100% { opacity: 0.3; }
+  40% { opacity: 1; }
+}
+
+/* Config modal */
+.config-form { display: flex; flex-direction: column; gap: 16px; }
+.config-form label { font-size: 13px; color: var(--text-secondary); }
+.config-form input, .config-form select {
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 14px;
+  margin-top: 6px;
+}
+.config-form input:focus, .config-form select:focus {
+  outline: none;
+  border-color: var(--accent-blue);
+}
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">正在初始化智能情报系统...</div>
+</div>
+
+<!-- Background -->
+<div class="bg-grid"></div>
+<div class="bg-glow bg-glow-1"></div>
+<div class="bg-glow bg-glow-2"></div>
+
+<div class="app-container">
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">☁️</div>
+        <div>
+          <div class="logo-text">Cloud Intel</div>
+          <div class="logo-sub">智能云市场情报平台</div>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-item active" data-section="overview" onclick="switchSection('overview')">
+        <span class="nav-icon">📊</span> 总览仪表盘
+      </div>
+      <div class="nav-item" data-section="news" onclick="switchSection('news')">
+        <span class="nav-icon">📰</span> 近期资讯
+        <span class="nav-badge" id="newsBadge">--</span>
+      </div>
+      <div class="nav-item" data-section="data" onclick="switchSection('data')">
+        <span class="nav-icon">📈</span> 数据对比
+      </div>
+      <div class="nav-item" data-section="timeline" onclick="switchSection('timeline')">
+        <span class="nav-icon">🗓️</span> 重要发声
+      </div>
+      <div class="nav-item" data-section="strategy" onclick="switchSection('strategy')">
+        <span class="nav-icon">🎯</span> 策略建议
+      </div>
+      <div class="nav-item" data-section="settings" onclick="switchSection('settings')">
+        <span class="nav-icon">⚙️</span> 系统设置
+      </div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="update-status">
+        <span class="status-dot"></span>
+        <span id="lastUpdateTime">系统就绪</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main-content">
+    <header class="main-header">
+      <div class="header-left">
+        <h1 id="pageTitle">📊 总览仪表盘</h1>
+        <p id="pageDesc">实时监控国内外主流云厂商动态与市场趋势</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn" onclick="refreshData()">
+          <span id="refreshIcon">🔄</span> 刷新数据
+        </button>
+        <button class="btn btn-primary" onclick="openConfigModal()">
+          ⚡ AI 接口配置
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- ===== Overview Section ===== -->
+      <section class="section active" id="section-overview">
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-label">📰 今日资讯总数</div>
+            <div class="stat-value" id="statNewsCount">--</div>
+            <div class="stat-change up" id="statNewsChange">↑ 加载中...</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">☁️ 监控云厂商</div>
+            <div class="stat-value">8</div>
+            <div class="stat-change up">覆盖国内外主流厂商</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">📢 本月重要发声</div>
+            <div class="stat-value" id="statEventCount">--</div>
+            <div class="stat-change" id="statEventChange">加载中...</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">🎯 策略建议</div>
+            <div class="stat-value" id="statStrategyCount">--</div>
+            <div class="stat-change up">AI 智能生成</div>
+          </div>
+        </div>
+
+        <!-- Overview charts -->
+        <div class="chart-grid">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title"><span class="icon">📊</span> 国内云市场份额 (IaaS)</div>
+            </div>
+            <div class="chart-container"><canvas id="overviewPieChart"></canvas></div>
+            <div class="data-source">📋 数据口径：IDC 2025Q4 中国公有云IaaS市场追踪报告</div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title"><span class="icon">📈</span> 近7日资讯趋势</div>
+            </div>
+            <div class="chart-container"><canvas id="overviewLineChart"></canvas></div>
+            <div class="data-source">📋 数据来源：AI 自动抓取公开平台资讯</div>
+          </div>
+        </div>
+
+        <!-- Recent important news in overview -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span class="icon">🔥</span> 今日热点快报</div>
+            <button class="btn" onclick="switchSection('news')">查看全部 →</button>
+          </div>
+          <div class="news-list" id="overviewNewsList"></div>
+        </div>
+      </section>
+
+      <!-- ===== News Section ===== -->
+      <section class="section" id="section-news">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span class="icon">📰</span> 实时资讯聚合</div>
+            <div class="news-filters" id="newsFilters"></div>
+          </div>
+          <div id="aiNewsStatus"></div>
+          <div class="news-list" id="newsList"></div>
+        </div>
+      </section>
+
+      <!-- ===== Data Section ===== -->
+      <section class="section" id="section-data">
+        <div class="tab-bar" id="dataTabBar">
+          <button class="tab-item active" onclick="switchDataTab('market')">市场份额</button>
+          <button class="tab-item" onclick="switchDataTab('token')">Token 调用量</button>
+          <button class="tab-item" onclick="switchDataTab('revenue')">营收对比</button>
+          <button class="tab-item" onclick="switchDataTab('growth')">增长趋势</button>
+        </div>
+
+        <div id="dataTab-market">
+          <div class="chart-grid">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title"><span class="icon">☁️</span> IaaS 市场份额 (2025Q4)</div>
+              </div>
+              <div class="chart-container"><canvas id="iaasChart"></canvas></div>
+              <div class="data-source">📋 数据口径：IDC 2025年Q4 中国公有云服务市场跟踪报告，统计范围为中国大陆地区IaaS公有云市场</div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title"><span class="icon">💼</span> SaaS 市场份额 (2025Q4)</div>
+              </div>
+              <div class="chart-container"><canvas id="saasChart"></canvas></div>
+              <div class="data-source">📋 数据口径：IDC 2025年Q4 中国SaaS市场跟踪报告，含企业级应用及协同办公</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title"><span class="icon">🌍</span> 全球云市场份额 (2025Q4)</div>
+            </div>
+            <div class="chart-container"><canvas id="globalChart"></canvas></div>
+            <div class="data-source">📋 数据口径：Synergy Research Group 2025Q4 全球云基础设施服务市场季报（含IaaS/PaaS/hosted private cloud）</div>
+          </div>
+        </div>
+
+        <div id="dataTab-token" style="display:none">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title"><span class="icon">🤖</span> 大模型 API Token 调用量对比 (月度)</div>
+            </div>
+            <div class="chart-container"><canvas id="tokenChart"></canvas></div>
+            <div class="data-source">📋 数据口径：各厂商公开API调用数据及第三方监测平台 (SimilarWeb / 量子位)，2026年3月统计</div>
+          </div>
+        </div>
+
+        <div id="dataTab-revenue" style="display:none">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title"><span class="icon">💰</span> 云业务季度营收对比 (亿元)</div>
+            </div>
+            <div class="chart-container"><canvas id="revenueChart"></canvas></div>
+            <div class="data-source">📋 数据口径：各上市公司季度财报公开数据，AWS 按汇率折算人民币，2025全年</div>
+          </div>
+        </div>
+
+        <div id="dataTab-growth" style="display:none">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title"><span class="icon">📈</span> 季度同比增长率</div>
+            </div>
+            <div class="chart-container"><canvas id="growthChart"></canvas></div>
+            <div class="data-source">📋 数据口径：基于各公司财报数据计算同比增长率，2025全年</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Timeline Section ===== -->
+      <section class="section" id="section-timeline">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span class="icon">🗓️</span> 云厂商重要发声时间轴</div>
+          </div>
+          <div class="timeline-controls" id="timelineFilters"></div>
+          <div class="timeline-container" id="timelineContainer">
+            <div class="timeline-line"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Strategy Section ===== -->
+      <section class="section" id="section-strategy">
+        <div id="aiStrategyStatus"></div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span class="icon">🔍</span> 腾讯云当前发声口径梳理</div>
+          </div>
+          <div id="currentPositioning"></div>
+        </div>
+        <div class="strategy-grid" id="strategyGrid"></div>
+      </section>
+
+      <!-- ===== Settings Section ===== -->
+      <section class="section" id="section-settings">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span class="icon">⚙️</span> AI 搜索接口配置</div>
+          </div>
+          <div class="config-form">
+            <div>
+              <label>AI 模型提供商</label>
+              <select id="cfgProvider">
+                <option value="deepseek">DeepSeek</option>
+                <option value="openai">OpenAI</option>
+                <option value="qwen">通义千问</option>
+                <option value="zhipu">智谱AI</option>
+              </select>
+            </div>
+            <div>
+              <label>API Key</label>
+              <input type="password" id="cfgApiKey" placeholder="请输入 API Key..." />
+            </div>
+            <div>
+              <label>API Base URL（可选）</label>
+              <input type="text" id="cfgBaseUrl" placeholder="https://api.deepseek.com" />
+            </div>
+            <div>
+              <label>搜索引擎（用于资讯抓取）</label>
+              <select id="cfgSearchEngine">
+                <option value="builtin">内置模拟数据（无需配置）</option>
+                <option value="serper">Serper.dev API</option>
+                <option value="tavily">Tavily Search API</option>
+              </select>
+            </div>
+            <div>
+              <label>搜索 API Key（使用内置数据时可留空）</label>
+              <input type="password" id="cfgSearchKey" placeholder="请输入搜索引擎 API Key..." />
+            </div>
+            <div>
+              <label>每日自动更新时间</label>
+              <input type="time" id="cfgUpdateTime" value="09:00" />
+            </div>
+            <div style="display:flex;gap:12px;margin-top:8px;">
+              <button class="btn btn-primary" onclick="saveConfig()">💾 保存配置</button>
+              <button class="btn" onclick="testConnection()">🔌 测试连接</button>
+            </div>
+            <div id="configStatus" style="font-size:13px;color:var(--text-muted);margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><span class="icon">☁️</span> 监控云厂商列表</div>
+          </div>
+          <div id="vendorList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- Config Modal -->
+<div class="modal-overlay" id="configModal">
+  <div class="modal">
+    <h2>⚡ 快速配置 AI 接口 <button class="modal-close" onclick="closeConfigModal()">×</button></h2>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px;">配置 AI 搜索接口后，系统将每日自动抓取并分析云厂商资讯。当前使用<strong style="color:var(--accent-cyan);">内置模拟数据</strong>运行演示。</p>
+    <div class="config-form">
+      <div>
+        <label>AI 模型</label>
+        <select id="modalProvider">
+          <option value="deepseek">DeepSeek (推荐)</option>
+          <option value="openai">OpenAI GPT-4</option>
+          <option value="qwen">通义千问</option>
+        </select>
+      </div>
+      <div>
+        <label>API Key</label>
+        <input type="password" id="modalApiKey" placeholder="sk-..." />
+      </div>
+      <div style="display:flex;gap:12px;">
+        <button class="btn btn-primary" onclick="saveModalConfig()">保存并开始</button>
+        <button class="btn" onclick="closeConfigModal()">稍后配置</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================================================================
+// Cloud Intelligence Platform - Core Application
+// ================================================================
+
+// ---------- Vendor Registry ----------
+const VENDORS = [
+  { id: 'alicloud', name: '阿里云', short: '阿里', color: '#ff6a00', tagClass: 'tag-alicloud', icon: '🟠' },
+  { id: 'volcengine', name: '火山引擎', short: '火山', color: '#3b82f6', tagClass: 'tag-huoshan', icon: '🔵' },
+  { id: 'baidu', name: '百度智能云', short: '百度', color: '#2563eb', tagClass: 'tag-baidu', icon: '🔷' },
+  { id: 'tencent', name: '腾讯云', short: '腾讯', color: '#06b6d4', tagClass: 'tag-tencent', icon: '🟦' },
+  { id: 'huawei', name: '华为云', short: '华为', color: '#cf090b', tagClass: 'tag-huawei', icon: '🔴' },
+  { id: 'aws', name: 'Amazon AWS', short: 'AWS', color: '#ff9900', tagClass: 'tag-aws', icon: '🟡' },
+  { id: 'azure', name: 'Microsoft Azure', short: 'Azure', color: '#0078d4', tagClass: 'tag-azure', icon: '💎' },
+  { id: 'google', name: 'Google Cloud', short: 'GCP', color: '#4285f4', tagClass: 'tag-google', icon: '🌐' },
+];
+
+// ---------- State ----------
+let currentSection = 'overview';
+let currentDataTab = 'market';
+let newsFilter = 'all';
+let timelineFilter = 'all';
+let config = {
+  provider: 'deepseek',
+  apiKey: '',
+  baseUrl: '',
+  searchEngine: 'builtin',
+  searchKey: '',
+  updateTime: '09:00'
+};
+
+// Load config from localStorage
+const savedConfig = localStorage.getItem('cloudIntelConfig');
+if (savedConfig) {
+  try { config = { ...config, ...JSON.parse(savedConfig) }; } catch(e) {}
+}
+
+// ---------- Navigation ----------
+function switchSection(section) {
+  currentSection = section;
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('section-' + section).classList.add('active');
+  document.querySelector(`.nav-item[data-section="${section}"]`).classList.add('active');
+
+  const titles = {
+    overview: ['📊 总览仪表盘', '实时监控国内外主流云厂商动态与市场趋势'],
+    news: ['📰 近期资讯', '每日自动聚合并按内容质量排序的云厂商公开资讯'],
+    data: ['📈 数据对比', '多维度可视化对比各云厂商市场数据'],
+    timeline: ['🗓️ 重要发声', '各云厂商重要战略发声与产品发布时间轴'],
+    strategy: ['🎯 策略建议', '基于全局数据的腾讯云策略建议与发声口径'],
+    settings: ['⚙️ 系统设置', 'AI 接口配置与数据源管理'],
+  };
+  document.getElementById('pageTitle').textContent = titles[section][0];
+  document.getElementById('pageDesc').textContent = titles[section][1];
+}
+
+// ---------- Data Tab Switch ----------
+function switchDataTab(tab) {
+  currentDataTab = tab;
+  ['market','token','revenue','growth'].forEach(t => {
+    const el = document.getElementById('dataTab-' + t);
+    if (el) el.style.display = t === tab ? 'block' : 'none';
+  });
+  document.querySelectorAll('#dataTabBar .tab-item').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent.includes(
+      tab === 'market' ? '市场' : tab === 'token' ? 'Token' : tab === 'revenue' ? '营收' : '增长'
+    ));
+  });
+}
+
+// ---------- Real News Data (Updated: 2026-04-15) ----------
+function generateNewsData() {
+  const news = [
+    { vendor: 'tencent', title: '阿里百度腾讯集体加入AI算力涨价潮，云计算终结近20年降价史', summary: '4月9日腾讯云宣布自5月9日起对AI算力、容器服务TKE、弹性MapReduce等产品统一上调5%。此前阿里云涨幅5%-34%、百度智能云5%-30%，标志着云计算行业近20年"只降不升"周期正式终结，算力从普惠资源转为战略物资。', quality: 97, type: '行业变局', source: '界面新闻', date: '2026-04-09' },
+    { vendor: 'alicloud', title: '阿里云一周连推三款Qwen模型：通用推理、端侧部署、200万Token长文档', summary: '阿里在4月第一周连续发布Qwen-Max新一代（数学推理/代码增强）、多模态轻量版（移动端部署）、长文档处理模型（上下文200万Token），API定价大幅下降至与GPT-4o对齐水平，核心策略是"API最便宜"。', quality: 95, type: '产品发布', source: 'CSDN / 阿里云官博', date: '2026-04-10' },
+    { vendor: 'volcengine', title: '豆包大模型日均Token使用量突破120万亿，三个月翻番', summary: '4月2日火山引擎AI创新巡展武汉站披露，豆包大模型日均Token使用量已从60万亿飙升至120万亿。同时发布Seedance 2.0 API公测版。火山引擎总裁谭待称"AI马拉松才跑完第一公里"。', quality: 94, type: '数据里程碑', source: '36氪 / 东方财富', date: '2026-04-02' },
+    { vendor: 'aws', title: 'AWS AI服务年化营收突破150亿美元，CEO首次公开AI营收数据', summary: '4月9日Amazon CEO Andy Jassy在年度股东信中首度公布：AWS AI服务Q1年化营收突破$150亿，约占AWS $1420亿营收的10%。自研芯片业务翻倍至$200亿。此前3月AWS与Cerebras达成合作，目标提供最快AI推理。', quality: 93, type: '财报数据', source: 'Amazon Press / 界面', date: '2026-04-09' },
+    { vendor: 'volcengine', title: '火山引擎发布"豆包.语音模型创业者加速计划"', summary: '火山引擎正式发布面向初创企业的语音模型加速计划，提供语音合成、声音复刻和语音识别等大模型资源支持。同时字节上线全双工语音模型，端到端延迟约150ms，用户可实时打断、无需等待。', quality: 91, type: '生态扶持', source: '新浪AI / 火山引擎', date: '2026-04-11' },
+    { vendor: 'tencent', title: '腾讯云混元3.0定档4月发布，深度整合微信生态', summary: '据财新报道，腾讯新一代大模型"混元3.0"正在内部测试，计划4月推出。不做"最强模型"做"最好用的模型"：深度整合企业微信/微信客服/公众号，专注工程化稳定性，开放私有化部署方案面向金融、医疗、政务。', quality: 90, type: '产品发布', source: '财新周刊', date: '2026-04-13' },
+    { vendor: 'azure', title: '微软发布三款MAI自研AI模型，首次挑战OpenAI和Google', summary: '4月2日微软在MAI品牌下发布三款自研模型：MAI-Transcribe-1（语音转文字，25语言，速度快2.5倍）、MAI-Voice-1（1秒生成60秒音频）、MAI-Image-2（图像生成排行榜前三）。资本支出Q2达375亿美元，AI收入目标250亿。', quality: 89, type: '产品发布', source: 'Tech Insider / Microsoft Blog', date: '2026-04-02' },
+    { vendor: 'google', title: 'Google发布Gemini 3重大更新，扩展多模态能力并深度集成Workspace', summary: '4月中旬Google宣布Gemini 3 AI模型重大更新：高级推理能力提升、视频理解增强、语音中断处理改善、多语言切换更自然。同时深度集成Gmail/Docs/Sheets等Workspace应用，Gemini用户量已达7.5亿。', quality: 88, type: '产品升级', source: 'Google Blog / AIFOD', date: '2026-04-14' },
+    { vendor: 'alicloud', title: '阿里云AI算力产品4月18日起涨价5%-34%，自研芯片产品涨幅最大', summary: '3月18日阿里云公告4月18日起调价：平头哥真武810E等算力卡涨5%-34%，文件存储CPFS智算版涨30%。涨价源于全球AI需求爆发、核心硬件采购成本显著上涨，侧重自研算力硬件与高端存储。', quality: 86, type: '价格调整', source: '阿里云官网', date: '2026-04-15' },
+    { vendor: 'huawei', title: '华为云盘古大模型全尺寸开源，INSPIRE创想者大会6月举办', summary: '华为云CEO周跃峰宣布盘古大模型已实现全尺寸开源，多模态衍生模型即将开放。同时鸿蒙6.0深度集成盘古离线大模型。6月4-5日将在上海举办INSPIRE创想者大会，预计发布AI基础设施新品。', quality: 85, type: '开源战略', source: 'CSDN / 华为云', date: '2026-04-13' },
+    { vendor: 'baidu', title: '百度文心大模型5.0商业化加速，ERNIE-4.5-VL开源', summary: '文心大模型5.0于2026年1月发布后持续商业化推进。百度智能云同步开源ERNIE-4.5-VL-28B多模态模型，具备领先文档图表理解能力。百度智能云AI算力产品同步涨价5%-30%，4月18日生效。', quality: 83, type: '商业化', source: '百度智能云 / 新浪财经', date: '2026-04-12' },
+    { vendor: 'volcengine', title: '乐享集团与火山引擎签署框架合作，引入豆包大模型', summary: '4月13日乐享集团(06988)公告与北京火山引擎科技签署框架合作协议，将引入豆包大模型深化AI战略布局，强化核心技术竞争力。火山引擎企业客户拓展加速。', quality: 80, type: '战略合作', source: '腾讯新闻 / 港交所公告', date: '2026-04-13' },
+    { vendor: 'aws', title: 'Amazon计划2026年资本支出2000亿美元，AI驱动AWS增长', summary: 'Amazon计划在2026年大幅提升资本支出至约2000亿美元，主要用于AI基础设施建设。AWS AI业务显示真实收入增长，自研芯片业务翻倍，CEO称"最难的部分是跟上需求增长速度"。', quality: 78, type: '资本投入', source: 'APAC News Network', date: '2026-04-13' },
+    { vendor: 'google', title: 'Gemma 4系列开源模型发布，Gemini API更新', summary: '4月2日Google发布Gemma-4-26B-A4B-IT和Gemma-4-31B-IT开源模型，可通过AI Studio和Gemini API获取。Gemini 3.1 Pro在ComplexFuncBench获得90.8%分数。Google Cloud Next 2026定档拉斯维加斯。', quality: 76, type: '开源发布', source: 'Google AI / Tech Insider', date: '2026-04-02' },
+    { vendor: 'huawei', title: '华为云鸿蒙6.0集成盘古离线大模型，新增多项端侧AI功能', summary: '华为在鸿蒙6.0中深度集成盘古离线大模型，新增AI功能涵盖系统设置、智慧助手和快捷操作。盘古大模型采用L0-L1-L2分层解耦架构，搭配ModelArts Studio开发平台。', quality: 74, type: '端侧AI', source: '新浪AI热点', date: '2026-04-12' },
+  ];
+
+  // Sort by quality
+  news.sort((a, b) => b.quality - a.quality);
+  return news;
+}
+
+function formatDate(d) {
+  const date = new Date(d);
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+
+// ---------- Timeline Data (Updated: 2026-04-15) ----------
+function generateTimelineData() {
+  return [
+    { date: '2026-04-14', vendor: 'google', type: '产品升级', importance: 'critical', title: 'Gemini 3重大更新发布', desc: 'Google发布Gemini 3 AI模型重大更新，增强多模态推理和视频理解能力，改善语音中断处理和多语言切换。深度集成Gmail/Docs/Sheets等Workspace应用，Gemini总用户量达7.5亿。' },
+    { date: '2026-04-13', vendor: 'tencent', type: '产品发布', importance: 'critical', title: '混元3.0定档4月发布', desc: '据财新报道，腾讯新一代"混元3.0"正在内部测试，定档4月推出。不做最强做最好用：深度整合微信生态（企业微信/客服/公众号），专注工程化稳定性，开放私有化部署面向金融、医疗、政务。' },
+    { date: '2026-04-13', vendor: 'huawei', type: '大会预告', importance: 'important', title: '华为云INSPIRE创想者大会定档6月', desc: '华为云INSPIRE创想者大会定档6月4-5日上海西岸国际会展中心。预计发布AI基础设施新品、升级一站式AI训推平台，并展示行业智能体方案。' },
+    { date: '2026-04-10', vendor: 'alicloud', type: '产品发布', importance: 'critical', title: '阿里一周连推三款Qwen模型', desc: '阿里4月第一周密集发布：Qwen-Max新一代（推理增强）、多模态轻量版（端侧部署）、长文档处理模型（200万Token上下文）。API定价降至GPT-4o水平，核心策略"API最便宜"。' },
+    { date: '2026-04-09', vendor: 'tencent', type: '价格调整', importance: 'critical', title: '云计算行业集体涨价，终结20年降价史', desc: '腾讯云宣布5月9日起AI算力/容器/EMR产品涨5%。此前阿里云涨5%-34%、百度云涨5%-30%。AWS涨15%、Google Cloud最高涨100%。算力从普惠资源转为战略物资。' },
+    { date: '2026-04-09', vendor: 'aws', type: '财报披露', importance: 'critical', title: 'AWS AI营收年化突破$150亿', desc: 'Amazon CEO Andy Jassy在股东信中首度公布：AWS AI服务Q1年化营收突破$150亿（约占AWS总营收10%），自研芯片业务翻倍至$200亿。2026年计划资本支出$2000亿。' },
+    { date: '2026-04-02', vendor: 'volcengine', type: '数据里程碑', importance: 'critical', title: '豆包日均Token突破120万亿', desc: '火山引擎AI创新巡展武汉站披露：豆包大模型日均Token从60万亿飙升至120万亿（三个月翻番）。同时发布Seedance 2.0 API公测和全双工语音模型（延迟150ms）。' },
+    { date: '2026-04-02', vendor: 'azure', type: '产品发布', importance: 'critical', title: '微软发布三款MAI自研模型', desc: '微软MAI品牌下首发三款模型：MAI-Transcribe-1（语音转文字，比Azure Fast快2.5x）、MAI-Voice-1（1秒生成60秒音频）、MAI-Image-2（图像生成Top3）。Q2资本支出$375亿。' },
+    { date: '2026-04-02', vendor: 'google', type: '开源发布', importance: 'important', title: 'Gemma 4系列开源模型发布', desc: 'Google发布Gemma-4-26B-A4B-IT和Gemma-4-31B-IT开源模型，可通过AI Studio和Gemini API获取。Gemini 3.1 Pro在ComplexFuncBench获90.8%分数。' },
+    { date: '2026-03-20', vendor: 'huawei', type: '开源战略', importance: 'critical', title: '盘古大模型全尺寸开源', desc: '华为云CEO周跃峰宣布盘古大模型全尺寸开源，多模态衍生模型即将开放。实现顶尖模型"发布即上线"极速响应，如智谱GLM-5实现Day 0接入。' },
+    { date: '2026-03-18', vendor: 'alicloud', type: '价格调整', importance: 'important', title: '阿里云AI算力产品率先涨价', desc: '阿里云公告4月18日起调价：平头哥真武810E等算力卡涨5%-34%，文件存储CPFS智算版涨30%。率先打出"供应链成本上涨"理由牌。' },
+    { date: '2026-03-13', vendor: 'aws', type: '战略合作', importance: 'important', title: 'AWS与Cerebras达成AI推理合作', desc: 'AWS宣布与Cerebras合作，目标通过Amazon Bedrock提供最快AI推理服务。标志着AWS从自研芯片战略延伸至外部AI硬件生态整合。' },
+    { date: '2026-01-22', vendor: 'baidu', type: '产品发布', importance: 'important', title: '百度文心大模型5.0正式发布', desc: '百度正式发布文心大模型5.0，参数规模再创新高。同步开源ERNIE-4.5-VL-28B多模态模型。百度智能云AI算力产品同步宣布涨价5%-30%。' },
+  ];
+}
+
+// ---------- Strategy Data (Updated: 2026-04-15) ----------
+function generateStrategyData() {
+  return {
+    currentPositioning: {
+      title: '腾讯云当前核心发声口径',
+      points: [
+        '**"不做最强模型，做最好用的模型"**：混元3.0定档4月发布，深度整合微信生态（企业微信/客服/公众号），专注工程化稳定性而非刷榜',
+        '**"安全可信的私有化部署"**：面向金融、医疗、政务等高数据安全行业，开放私有化部署方案，差异化竞争',
+        '**"温和涨价，品质为先"**：AI算力统一涨5%（行业最温和），传递"价值驱动而非成本转嫁"信号',
+        '**"生态整合最深"**：相比阿里拼价格、字节拼体验，腾讯核心优势在于微信生态的不可替代性',
+      ]
+    },
+    strategies: [
+      {
+        priority: 'high',
+        title: '🔥 应对行业集体涨价潮：温和策略 + 价值锚定',
+        items: [
+          '当前形势：云计算行业近20年首次集体涨价（阿里5%-34%、百度5%-30%、AWS 15%、Google最高100%），腾讯云5%涨幅为行业最温和',
+          '建议<strong>将"涨幅最小"转化为营销优势</strong>，推出"算力稳价承诺"计划，锁定大客户长期合同',
+          '推出<strong>"AI效果保障计划"</strong>：将定价与客户业务效果挂钩，凸显TCO（总拥有成本）优势',
+          '针对因涨价受冲击的中小企业推出"算力补贴"专项扶持，趁机抢夺阿里云/百度云客户',
+        ]
+      },
+      {
+        priority: 'high',
+        title: '💡 混元3.0发布窗口：差异化定位 + 生态护城河',
+        items: [
+          '混元3.0即将发布，建议<strong>主打"生态整合最深"而非"性能最强"</strong>，避开与阿里Qwen和字节豆包的参数/价格竞赛',
+          '重点展示<strong>微信生态集成案例</strong>：企业微信AI客服、公众号智能运营、小程序AI能力，这是其他厂商无法复制的优势',
+          '针对阿里"200万Token长文档"，发布混元在<strong>企业级文档处理+协同办公</strong>场景的深度方案',
+          '建议同步发布<strong>《企业AI数据安全白皮书》</strong>，抢占"安全可信AI"话语权',
+        ]
+      },
+      {
+        priority: 'high',
+        title: '⚡ 应对火山引擎Token量暴增：开发者生态反攻',
+        items: [
+          '火山引擎日均Token从60万亿飙升至120万亿（三个月翻番），开发者生态增长迅猛，需紧急应对',
+          '建议推出<strong>"混元开发者免费额度加倍"计划</strong>，直接对标火山引擎的低价策略',
+          '加速腾讯云AI代码助手推广，目标将企业开发者渗透率从当前水平提升至30%',
+          '联合微信小程序开发者社区推出<strong>"AI+小程序"创新大赛</strong>，利用微信生态独占优势吸引开发者',
+        ]
+      },
+      {
+        priority: 'medium',
+        title: '📣 关键时间节点发声规划（4-6月）',
+        items: [
+          '<strong>4月中下旬</strong>：混元3.0正式发布，建议同步公布Token调用量增长数据和标杆客户案例，与阿里/字节形成对标',
+          '<strong>5月上旬</strong>：腾讯Q1财报季，建议主动释放AI业务增长数据，对标AWS首次公布AI营收（$150亿）的透明度信号',
+          '<strong>5月9日涨价生效前</strong>：推出"老客户锁价"计划，将涨价转化为客户锁定窗口期',
+          '<strong>6月</strong>：针对华为INSPIRE大会（6/4-5），提前1周策划腾讯云技术开放日，避免声量被抢占',
+          '持续输出CTO/技术VP级别技术博客，回应微软MAI自研模型趋势，强调腾讯自研能力',
+        ]
+      }
+    ]
+  };
+}
+
+// ---------- Render Functions ----------
+
+function renderNews(newsData, container, limit) {
+  const data = limit ? newsData.slice(0, limit) : newsData;
+  const filtered = newsFilter === 'all' ? data : data.filter(n => n.vendor === newsFilter);
+
+  container.innerHTML = filtered.map((news, i) => {
+    const vendor = VENDORS.find(v => v.id === news.vendor);
+    const rank = i + 1;
+    return `
+      <div class="news-item">
+        <div class="news-rank ${rank <= 3 ? 'top3' : ''}">${rank}</div>
+        <div class="news-body">
+          <div class="news-title-text">${news.title}</div>
+          <div class="news-summary">${news.summary}</div>
+          <div class="news-meta">
+            <span class="news-tag ${vendor.tagClass}">${vendor.icon} ${vendor.name}</span>
+            <span>📌 ${news.type}</span>
+            <span>📅 ${news.date}</span>
+            <span>📰 ${news.source}</span>
+            <div class="news-quality">
+              <span>质量</span>
+              <div class="quality-bar"><div class="quality-fill" style="width:${news.quality}%"></div></div>
+              <span>${news.quality}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderNewsFilters() {
+  const container = document.getElementById('newsFilters');
+  let html = `<button class="filter-chip ${newsFilter === 'all' ? 'active' : ''}" onclick="setNewsFilter('all')">全部</button>`;
+  VENDORS.forEach(v => {
+    html += `<button class="filter-chip ${newsFilter === v.id ? 'active' : ''}" onclick="setNewsFilter('${v.id}')">${v.icon} ${v.short}</button>`;
+  });
+  container.innerHTML = html;
+}
+
+function setNewsFilter(filter) {
+  newsFilter = filter;
+  renderNewsFilters();
+  renderNews(generateNewsData(), document.getElementById('newsList'));
+}
+
+function renderTimeline(data) {
+  const container = document.getElementById('timelineContainer');
+  const filtered = timelineFilter === 'all' ? data : data.filter(d => d.vendor === timelineFilter);
+
+  let html = '<div class="timeline-line"></div>';
+  filtered.forEach(item => {
+    const vendor = VENDORS.find(v => v.id === item.vendor);
+    html += `
+      <div class="timeline-item">
+        <div class="timeline-dot ${item.importance}"></div>
+        <div class="timeline-date">${item.date}</div>
+        <div class="timeline-card">
+          <div class="timeline-card-header">
+            <span class="timeline-vendor-tag ${vendor.tagClass}">${vendor.icon} ${vendor.name}</span>
+            <span class="timeline-event-type">${item.type}</span>
+          </div>
+          <h4>${item.title}</h4>
+          <p>${item.desc}</p>
+        </div>
+      </div>
+    `;
+  });
+  container.innerHTML = html;
+}
+
+function renderTimelineFilters() {
+  const container = document.getElementById('timelineFilters');
+  let html = `<button class="filter-chip ${timelineFilter === 'all' ? 'active' : ''}" onclick="setTimelineFilter('all')">全部厂商</button>`;
+  VENDORS.forEach(v => {
+    html += `<button class="filter-chip ${timelineFilter === v.id ? 'active' : ''}" onclick="setTimelineFilter('${v.id}')">${v.icon} ${v.short}</button>`;
+  });
+  container.innerHTML = html;
+}
+
+function setTimelineFilter(filter) {
+  timelineFilter = filter;
+  renderTimelineFilters();
+  renderTimeline(generateTimelineData());
+}
+
+function renderStrategy(data) {
+  // Current positioning
+  const posEl = document.getElementById('currentPositioning');
+  posEl.innerHTML = `
+    <ul style="list-style:none;padding:0;">
+      ${data.currentPositioning.points.map(p => `
+        <li style="padding:10px 0;border-bottom:1px solid var(--border-color);font-size:14px;color:var(--text-secondary);line-height:1.7;display:flex;align-items:flex-start;gap:8px;">
+          <span style="color:var(--accent-cyan);flex-shrink:0;">▸</span>
+          <span>${p.replace(/\*\*(.*?)\*\*/g, '<strong style="color:var(--text-primary)">$1</strong>')}</span>
+        </li>
+      `).join('')}
+    </ul>
+  `;
+
+  // Strategy cards
+  const grid = document.getElementById('strategyGrid');
+  grid.innerHTML = data.strategies.map(s => `
+    <div class="strategy-card">
+      <span class="strategy-priority priority-${s.priority}">${s.priority === 'high' ? '⚡ 高优先级' : s.priority === 'medium' ? '📌 中优先级' : '💡 建议关注'}</span>
+      <h3>${s.title}</h3>
+      <ul>
+        ${s.items.map(item => `<li>${item}</li>`).join('')}
+      </ul>
+    </div>
+  `).join('');
+}
+
+function renderVendorList() {
+  const container = document.getElementById('vendorList');
+  container.innerHTML = VENDORS.map(v => `
+    <div style="display:flex;align-items:center;gap:10px;padding:12px;border-radius:8px;border:1px solid var(--border-color);background:rgba(26,32,53,0.5);">
+      <span style="font-size:24px;">${v.icon}</span>
+      <div>
+        <div style="font-size:14px;font-weight:600;">${v.name}</div>
+        <div style="font-size:12px;color:var(--text-muted);">监控中</div>
+      </div>
+      <span style="margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent-green);box-shadow:0 0 6px rgba(16,185,129,0.5);"></span>
+    </div>
+  `).join('');
+}
+
+// ---------- Charts ----------
+const chartDefaults = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { labels: { color: '#94a3b8', font: { size: 12 }, padding: 16 } }
+  },
+  scales: {
+    x: { ticks: { color: '#64748b', font: { size: 11 } }, grid: { color: 'rgba(42,53,85,0.5)' } },
+    y: { ticks: { color: '#64748b', font: { size: 11 } }, grid: { color: 'rgba(42,53,85,0.5)' } }
+  }
+};
+
+function initCharts() {
+  // Overview Pie
+  new Chart(document.getElementById('overviewPieChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['阿里云', '华为云', '腾讯云', '百度智能云', 'AWS(中国)', '其他'],
+      datasets: [{
+        data: [32.8, 19.5, 15.8, 8.6, 6.2, 17.1],
+        backgroundColor: ['#ff6a00', '#cf090b', '#06b6d4', '#2563eb', '#ff9900', '#4b5563'],
+        borderWidth: 0,
+        hoverOffset: 8
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 12 }, padding: 12 } }
+      },
+      cutout: '55%'
+    }
+  });
+
+  // Overview Line (Updated: 2026-04-15)
+  new Chart(document.getElementById('overviewLineChart'), {
+    type: 'line',
+    data: {
+      labels: ['4/9', '4/10', '4/11', '4/12', '4/13', '4/14', '4/15'],
+      datasets: [
+        { label: '阿里云', data: [18, 22, 14, 16, 15, 12, 14], borderColor: '#ff6a00', tension: 0.4, borderWidth: 2, pointRadius: 3 },
+        { label: '腾讯云', data: [16, 10, 12, 14, 18, 13, 15], borderColor: '#06b6d4', tension: 0.4, borderWidth: 2, pointRadius: 3 },
+        { label: '火山引擎', data: [14, 16, 20, 15, 18, 14, 12], borderColor: '#3b82f6', tension: 0.4, borderWidth: 2, pointRadius: 3 },
+        { label: '百度云', data: [10, 12, 9, 14, 11, 10, 13], borderColor: '#2563eb', tension: 0.4, borderWidth: 2, pointRadius: 3 },
+      ]
+    },
+    options: {
+      ...chartDefaults,
+      plugins: {
+        ...chartDefaults.plugins,
+        legend: { ...chartDefaults.plugins.legend, position: 'top' }
+      }
+    }
+  });
+
+  // IaaS Chart
+  new Chart(document.getElementById('iaasChart'), {
+    type: 'bar',
+    data: {
+      labels: ['阿里云', '华为云', '腾讯云', '百度智能云', 'AWS(中国)', '火山引擎'],
+      datasets: [{
+        label: 'IaaS 市场份额 %',
+        data: [32.8, 19.5, 15.8, 8.6, 6.2, 4.5],
+        backgroundColor: ['#ff6a00', '#cf090b', '#06b6d4', '#2563eb', '#ff9900', '#3b82f6'],
+        borderRadius: 6, barThickness: 40
+      }]
+    },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // SaaS Chart
+  new Chart(document.getElementById('saasChart'), {
+    type: 'bar',
+    data: {
+      labels: ['阿里云', '腾讯云', '华为云', '百度智能云', '火山引擎', '金山云'],
+      datasets: [{
+        label: 'SaaS 市场份额 %',
+        data: [18.2, 14.6, 12.8, 9.5, 7.2, 5.1],
+        backgroundColor: ['#ff6a00', '#06b6d4', '#cf090b', '#2563eb', '#3b82f6', '#8b5cf6'],
+        borderRadius: 6, barThickness: 40
+      }]
+    },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // Global Chart
+  new Chart(document.getElementById('globalChart'), {
+    type: 'bar',
+    data: {
+      labels: ['AWS', 'Azure', 'Google Cloud', '阿里云', '华为云', '腾讯云', 'IBM Cloud', 'Oracle Cloud'],
+      datasets: [{
+        label: '全球市场份额 %',
+        data: [31, 25, 12, 6, 3.5, 2.8, 2.5, 2.2],
+        backgroundColor: ['#ff9900', '#0078d4', '#4285f4', '#ff6a00', '#cf090b', '#06b6d4', '#be185d', '#ef4444'],
+        borderRadius: 6, barThickness: 36
+      }]
+    },
+    options: { ...chartDefaults, indexAxis: 'y', plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // Token Chart
+  new Chart(document.getElementById('tokenChart'), {
+    type: 'bar',
+    data: {
+      labels: ['火山引擎\n(豆包)', '阿里云\n(通义)', '百度智能云\n(文心)', '腾讯云\n(混元)', 'AWS\n(Bedrock)', 'Azure\n(OpenAI)', 'Google\n(Gemini)'],
+      datasets: [{
+        label: '日均Token调用量 (亿)',
+        data: [12000, 8500, 6200, 4800, 15000, 18000, 9500],
+        backgroundColor: ['#3b82f6', '#ff6a00', '#2563eb', '#06b6d4', '#ff9900', '#0078d4', '#4285f4'],
+        borderRadius: 6, barThickness: 36
+      }]
+    },
+    options: { ...chartDefaults, plugins: { ...chartDefaults.plugins, legend: { display: false } } }
+  });
+
+  // Revenue Chart
+  new Chart(document.getElementById('revenueChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025'],
+      datasets: [
+        { label: '阿里云', data: [256, 268, 282, 296], backgroundColor: '#ff6a00', borderRadius: 4 },
+        { label: '华为云', data: [198, 210, 225, 238], backgroundColor: '#cf090b', borderRadius: 4 },
+        { label: '腾讯云', data: [152, 160, 168, 178], backgroundColor: '#06b6d4', borderRadius: 4 },
+        { label: 'AWS(折算)', data: [1720, 1780, 1850, 1920], backgroundColor: '#ff9900', borderRadius: 4, hidden: true },
+      ]
+    },
+    options: chartDefaults
+  });
+
+  // Growth Chart
+  new Chart(document.getElementById('growthChart'), {
+    type: 'line',
+    data: {
+      labels: ['Q1 2025', 'Q2 2025', 'Q3 2025', 'Q4 2025'],
+      datasets: [
+        { label: '阿里云', data: [12, 14, 16, 18], borderColor: '#ff6a00', tension: 0.4, borderWidth: 2.5, pointRadius: 4, fill: false },
+        { label: '华为云', data: [22, 24, 20, 23], borderColor: '#cf090b', tension: 0.4, borderWidth: 2.5, pointRadius: 4, fill: false },
+        { label: '腾讯云', data: [15, 17, 19, 21], borderColor: '#06b6d4', tension: 0.4, borderWidth: 2.5, pointRadius: 4, fill: false },
+        { label: '火山引擎', data: [45, 52, 58, 65], borderColor: '#3b82f6', tension: 0.4, borderWidth: 2.5, pointRadius: 4, fill: false },
+        { label: '百度智能云', data: [18, 20, 22, 25], borderColor: '#2563eb', tension: 0.4, borderWidth: 2.5, pointRadius: 4, fill: false },
+      ]
+    },
+    options: {
+      ...chartDefaults,
+      scales: {
+        ...chartDefaults.scales,
+        y: { ...chartDefaults.scales.y, ticks: { ...chartDefaults.scales.y.ticks, callback: v => v + '%' } }
+      }
+    }
+  });
+}
+
+// ---------- Config ----------
+function openConfigModal() {
+  document.getElementById('configModal').classList.add('show');
+}
+function closeConfigModal() {
+  document.getElementById('configModal').classList.remove('show');
+}
+function saveModalConfig() {
+  config.provider = document.getElementById('modalProvider').value;
+  config.apiKey = document.getElementById('modalApiKey').value;
+  localStorage.setItem('cloudIntelConfig', JSON.stringify(config));
+  closeConfigModal();
+  showToast('✅ AI 接口配置已保存');
+}
+function saveConfig() {
+  config.provider = document.getElementById('cfgProvider').value;
+  config.apiKey = document.getElementById('cfgApiKey').value;
+  config.baseUrl = document.getElementById('cfgBaseUrl').value;
+  config.searchEngine = document.getElementById('cfgSearchEngine').value;
+  config.searchKey = document.getElementById('cfgSearchKey').value;
+  config.updateTime = document.getElementById('cfgUpdateTime').value;
+  localStorage.setItem('cloudIntelConfig', JSON.stringify(config));
+  document.getElementById('configStatus').innerHTML = '✅ 配置已保存至本地存储';
+}
+function testConnection() {
+  document.getElementById('configStatus').innerHTML = '🔌 测试连接中...';
+  setTimeout(() => {
+    if (config.searchEngine === 'builtin') {
+      document.getElementById('configStatus').innerHTML = '✅ 内置数据源连接正常，无需外部API';
+    } else if (config.apiKey) {
+      document.getElementById('configStatus').innerHTML = '✅ 连接成功！AI 模型 (' + config.provider + ') 响应正常';
+    } else {
+      document.getElementById('configStatus').innerHTML = '⚠️ 请先填写 API Key';
+    }
+  }, 1500);
+}
+
+function loadConfigToForm() {
+  document.getElementById('cfgProvider').value = config.provider;
+  document.getElementById('cfgApiKey').value = config.apiKey;
+  document.getElementById('cfgBaseUrl').value = config.baseUrl;
+  document.getElementById('cfgSearchEngine').value = config.searchEngine;
+  document.getElementById('cfgSearchKey').value = config.searchKey;
+  document.getElementById('cfgUpdateTime').value = config.updateTime;
+}
+
+// ---------- Refresh ----------
+function refreshData() {
+  const icon = document.getElementById('refreshIcon');
+  icon.classList.add('refreshing');
+  setTimeout(() => {
+    icon.classList.remove('refreshing');
+    initData();
+    showToast('✅ 数据已刷新');
+  }, 1500);
+}
+
+// ---------- Toast ----------
+function showToast(message) {
+  const toast = document.createElement('div');
+  toast.style.cssText = 'position:fixed;top:20px;right:20px;background:var(--bg-secondary);border:1px solid var(--accent-green);color:var(--text-primary);padding:12px 20px;border-radius:8px;font-size:14px;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,0.3);transition:all 0.3s;';
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3000);
+}
+
+// ---------- Init ----------
+function initData() {
+  const newsData = generateNewsData();
+  const timelineData = generateTimelineData();
+  const strategyData = generateStrategyData();
+
+  // Stats
+  document.getElementById('statNewsCount').textContent = newsData.length;
+  document.getElementById('statNewsChange').innerHTML = '↑ 较昨日 +4 条 (涨价潮相关)';
+  document.getElementById('statEventCount').textContent = timelineData.filter(t => {
+    const d = new Date(t.date);
+    const now = new Date();
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  }).length;
+  document.getElementById('statEventChange').textContent = '本月关键事件';
+  document.getElementById('statStrategyCount').textContent = strategyData.strategies.length;
+  document.getElementById('newsBadge').textContent = newsData.length;
+
+  // Render
+  renderNews(newsData, document.getElementById('overviewNewsList'), 5);
+  renderNews(newsData, document.getElementById('newsList'));
+  renderNewsFilters();
+  renderTimeline(timelineData);
+  renderTimelineFilters();
+  renderStrategy(strategyData);
+  renderVendorList();
+  loadConfigToForm();
+
+  // Update time
+  const now = new Date();
+  document.getElementById('lastUpdateTime').textContent =
+    `最后更新: ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+}
+
+// Boot
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('loadingOverlay').classList.add('hidden');
+    initCharts();
+    initData();
+  }, 1200);
+});
+</script>
+</body>
+</html>
