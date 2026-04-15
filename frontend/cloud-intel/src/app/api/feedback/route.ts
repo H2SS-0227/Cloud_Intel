@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { computeWeightAdjustments, DEFAULT_WEIGHTS, FEEDBACK_REASONS } from "@/lib/pipeline";
+import { isLocalMode, proxyToFastAPI } from "@/lib/proxy";
 
 export async function POST(request: Request) {
+  if (isLocalMode()) return proxyToFastAPI(request, "/api/feedback");
   const body = await request.json();
   const { news_id, action, reason } = body;
 
@@ -94,6 +96,7 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
+  if (isLocalMode()) return proxyToFastAPI(request, "/api/feedback");
   const { searchParams } = new URL(request.url);
   const path = searchParams.get("path");
 

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { isLocalMode, proxyToFastAPI } from "@/lib/proxy";
 
 export async function GET(request: Request) {
+  if (isLocalMode()) return proxyToFastAPI(request, "/api/timeline");
   const { searchParams } = new URL(request.url);
   const vendor = searchParams.get("vendor");
   const limit = parseInt(searchParams.get("limit") || "50");

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { isLocalMode, proxyToFastAPI } from "@/lib/proxy";
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (isLocalMode()) return proxyToFastAPI(request, "/api/strategies");
   const { data: rows } = await supabase
     .from("strategies")
     .select("*")

@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { cleansePipeline, scoreAndRank, DEFAULT_WEIGHTS } from "@/lib/pipeline";
+import { isLocalMode, proxyToFastAPI } from "@/lib/proxy";
 
 export async function POST(request: Request) {
+  if (isLocalMode()) return proxyToFastAPI(request, "/api/news/ingest");
   const start = Date.now();
   const items = await request.json();
 
